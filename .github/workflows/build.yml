@@ -12,7 +12,7 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -192,9 +192,26 @@ jobs:
             exit 1
           fi
 
-      - name: 12. رفع ملف APK الجاهز للتحميل
-        uses: actions/upload-artifact@v4
+      - name: 12. تسمية ملف APK
+        run: |
+          mkdir -p dist
+          NAME="QuranApp-${{ env.WITH_AUDIO == 'true' && 'Full-With-Audio' || 'Light-No-Audio' }}"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/$NAME.apk"
+          echo "APK_NAME=$NAME" >> $GITHUB_ENV
+          ls -lh dist
+
+      # يُرفع ملف APK مباشرة بدون ضغط (archive: false) فيُحمَّل بصيغة .apk
+      - name: 13. رفع ملف APK (بدون ضغط)
+        uses: actions/upload-artifact@v7
         with:
-          name: QuranApp-${{ env.WITH_AUDIO == 'true' && 'Full-With-Audio' || 'Light-No-Audio' }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: dist/${{ env.APK_NAME }}.apk
+          archive: false
           if-no-files-found: error
+
+      # نسخة إضافية في صفحة Releases برابط تحميل .apk مباشر
+      - name: 14. نشر APK في صفحة Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: QuranApp build ${{ github.run_number }}
+          files: dist/${{ env.APK_NAME }}.apk
